@@ -5,12 +5,22 @@
 //   2. تحديث التطبيق تلقائياً
 // ═══════════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'elamar-v1.0';
+const CACHE_NAME = 'elamar-v1.1';
 
 // الملفات التي تُخزَّن مؤقتاً للعمل بدون إنترنت
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
+  './src/shared/app.css',
+  './src/shared/pwa.css',
+  './src/shared/perms.js',
+  './src/shared/data.js',
+  './src/shared/state.js',
+  './src/shared/utils.js',
+  './src/shared/i18n.js',
+  './src/shared/app.js',
+  './src/shared/firebase-init.js',
+  './src/shared/pwa.js',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable.png',
