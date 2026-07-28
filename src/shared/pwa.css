@@ -1,0 +1,22 @@
+/* ── PWA Install Banner ── */
+#pwa-banner{
+  display:none;position:fixed;bottom:76px;left:0;right:0;
+  margin:0 12px;z-index:250;
+  background:linear-gradient(135deg,#1e3a5f,#1e293b);
+  border:1px solid #3b82f6;border-radius:16px;
+  padding:14px 16px;
+  box-shadow:0 8px 32px rgba(0,0,0,.6);
+  animation:slideUp .4s cubic-bezier(.34,1.56,.64,1);
+}
+@media(min-width:900px){#pwa-banner{bottom:20px;max-width:380px;left:50%;right:auto;transform:translateX(-50%);}}
+@keyframes slideUp{from{transform:translateY(100px);opacity:0}to{transform:translateY(0);opacity:1}}
+@media(min-width:900px){@keyframes slideUp{from{transform:translateX(-50%) translateY(40px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}}
+.pwa-row{display:flex;align-items:center;gap:12px;}
+.pwa-icon{width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#1e3a5f,#0f172a);border:1.5px solid #e87722;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;}
+.pwa-txt{flex:1;}
+.pwa-title{font-weight:800;color:#f1f5f9;font-size:14px;}
+.pwa-sub{color:#94a3b8;font-size:11px;margin-top:2px;line-height:1.4;}
+.pwa-btns{display:flex;gap:8px;margin-top:12px;}
+.pwa-btn-install{flex:1;background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:none;border-radius:10px;padding:10px;color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:var(--ff);}
+.pwa-btn-later{background:transparent;border:1px solid #334155;border-radius:10px;padding:10px 16px;color:#94a3b8;font-weight:600;font-size:13px;cursor:pointer;font-family:var(--ff);}
+.pwa-close{position:absolute;top:10px;right:10px;background:none;border:none;color:#64748b;cursor:pointer;font-size:18px;padding:4px;}
