@@ -414,7 +414,8 @@ await setPersistence(auth,browserSessionPersistence);
 onAuthStateChanged(auth,async user=>{
   if(user){
     let ud={};
-    try{const s=await get(ref(db,`users/${user.uid}`));ud=s.val()||{};}catch(e){}
+    try{const s=await get(ref(db,`users/${user.uid}`));ud=s.val()||{};}
+    catch(e){window._toastErr(window._lang==='en'?'Could not load your profile – running with viewer permissions':'تعذر تحميل بياناتك – صلاحيات مشاهدة فقط',e);}
     window._cu={uid:user.uid,email:user.email,...ud};
     window._role=ud.role||'viewer';
     const rl={admin:'👑',editor:'✏️',viewer:'👁️'};
@@ -445,8 +446,9 @@ function loadData(){
     else{uploadSeed();}
     setSS('s-on');
     if(window._pg){goto(window._pg);window._pg=null;}
-  },()=>{
+  },err=>{
     setSS('s-off');
+    window._toastErr(window._lang==='en'?'Cannot reach the database – showing offline data':'تعذر الاتصال بقاعدة البيانات – بيانات غير محدثة',err);
     if(!window._recs?.length)window._recs=JSON.parse(JSON.stringify(window._SEED));
     if(window._pg){goto(window._pg);window._pg=null;}
   });
@@ -454,8 +456,12 @@ function loadData(){
 
 async function uploadSeed(){
   const b={};window._SEED.forEach((r,i)=>{b[`rec_${String(i+1).padStart(4,'0')}`]=r;});
-  await set(ref(db,'records'),b);
-  toast('✓');
+  try{
+    await set(ref(db,'records'),b);
+    toast('✓');
+  }catch(e){
+    window._toastErr(window._lang==='en'?'Could not upload initial data':'تعذر رفع البيانات الأولية',e);
+  }
 }
 
 window._saveFB=async r=>{if(r._fbKey)await update(ref(db,`records/${r._fbKey}`),r);else{const n=push(ref(db,'records'));r._fbKey=n.key;await set(n,r);}};
@@ -468,7 +474,11 @@ window._delUser=async uid=>await remove(ref(db,`users/${uid}`));
 window._sendNotif=async msg=>{
   const r=push(ref(db,'notifications'));
   await set(r,{msg,time:new Date().toISOString(),read:false});
-  try{await fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:'YOUR_EMAILJS_SERVICE',template_id:'YOUR_EMAILJS_TEMPLATE',user_id:'YOUR_EMAILJS_KEY',template_params:{to_email:'mohamedshemis348@gmail.com',message:msg,time:new Date().toLocaleString('ar-EG')}})});}catch(e){}
+  // Email delivery is best-effort: the in-app notification above is the source of truth
+  try{
+    const res=await fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:'YOUR_EMAILJS_SERVICE',template_id:'YOUR_EMAILJS_TEMPLATE',user_id:'YOUR_EMAILJS_KEY',template_params:{to_email:'mohamedshemis348@gmail.com',message:msg,time:new Date().toLocaleString('ar-EG')}})});
+    if(!res.ok)console.warn('Email notification rejected:',res.status,await res.text().catch(()=>''));
+  }catch(e){console.warn('Email notification failed:',e);}
 };
 
 function loadNotifs(){
@@ -479,7 +489,7 @@ function loadNotifs(){
     const u=Object.values(d).filter(n=>!n.read).length;
     const nb=document.getElementById('nbadge');
     if(nb){nb.textContent=u;nb.style.display=u>0?'flex':'none';}
-  });
+  },err=>console.error('Notifications listener failed:',err));
 }
 
 window.doLogin=async()=>{
@@ -533,8 +543,18 @@ window._getToken=async()=>{
   const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,new TextEncoder().encode(`${h}.${c}`));
   const sb64=btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
   const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${h}.${c}.${sb64}`});
-  return(await r.json()).access_token;
+  const tok=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(`Google auth failed (${r.status}): ${tok.error_description||tok.error||'unknown error'}`);
+  if(!tok.access_token)throw new Error('Google auth returned no access token');
+  return tok.access_token;
 };
+// Throws on non-2xx so Sheets/API failures cannot be mistaken for success
+async function sheetsFetch(url,opts){
+  const res=await fetch(url,opts);
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok||data.error)throw new Error(`Google Sheets (${res.status}): ${data.error?.message||res.statusText||'request failed'}`);
+  return data;
+}
 const SID='1zoRc6eI_wS8USQBMq-z663b70GnAR1w4XgY2NGGge0M';
 const HDRS=['id','equipmentCode','equipmentName','description','unit','qty','unitPrice','total','expenseType','status','location','date','invoiceNo','supplier','custodian','approval','updatedBy','updatedAt'];
 
@@ -543,17 +563,19 @@ window.syncToSheets=async()=>{
   try{
     const token=await window._getToken();
     const rows=[HDRS,...window._recs.map(r=>HDRS.map(h=>r[h]||''))];
-    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/${encodeURIComponent('كارته معدات')}!A1:Z10000:clear`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}});
-    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/${encodeURIComponent('كارته معدات')}!A1?valueInputOption=RAW`,{method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({values:rows})});
+    await sheetsFetch(`https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/${encodeURIComponent('كارته معدات')}!A1:Z10000:clear`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}});
+    await sheetsFetch(`https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/${encodeURIComponent('كارته معدات')}!A1?valueInputOption=RAW`,{method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({values:rows})});
     setSS('s-on');toast(window._lang==='en'?'Synced to Google Sheets ✓':'تم الرفع لـ Google Sheets ✓');
-  }catch(e){setSS('s-off');toast(window._lang==='en'?'Sync error':'خطأ في المزامنة','err');}
+  }catch(e){
+    setSS('s-off');
+    window._toastErr(window._lang==='en'?'Sync error':'خطأ في المزامنة',e);
+  }
 };
 
 window.syncFromSheets=async()=>{
   setSS('s-sync');
   try{
     const token=await window._getToken();
-    if(!token){toast('فشل الحصول على Token','err');setSS('s-off');return;}
 
     // Map Arabic headers to English field names
     const AR_MAP={
@@ -572,27 +594,28 @@ window.syncFromSheets=async()=>{
 
     // Try sheet by name first, then by index
     const sheetName = encodeURIComponent('كارته معدات');
-    let res = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/${sheetName}!A1:Z5000`,
-      {headers:{Authorization:`Bearer ${token}`}}
-    );
-    let d = await res.json();
+    let d;
+    try{
+      d = await sheetsFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/${sheetName}!A1:Z5000`,
+        {headers:{Authorization:`Bearer ${token}`}}
+      );
+    }catch(e){
+      // Named tab may not exist – fall back to the first sheet, but keep the reason
+      console.warn('Named sheet read failed, falling back to first sheet:',e);
+      d = null;
+    }
 
-    // If failed, try first sheet (index)
-    if(!d.values || d.values.length < 2){
-      res = await fetch(
+    if(!d || !d.values || d.values.length < 2){
+      d = await sheetsFetch(
         `https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/A1:Z5000`,
         {headers:{Authorization:`Bearer ${token}`}}
       );
-      d = await res.json();
     }
 
     const rows = d.values||[];
     if(rows.length < 2){
-      const errMsg = d.error ? `خطأ: ${d.error.message}` : (window._lang==='en'?'Sheet is empty or cannot be read':'الشيت فاضي أو لا يمكن قراءته');
-      toast(errMsg,'err');
-      setSS('s-off');
-      return;
+      throw new Error(window._lang==='en'?'Sheet is empty or cannot be read':'الشيت فاضي أو لا يمكن قراءته');
     }
 
     const hdrs = rows[0];
@@ -615,9 +638,8 @@ window.syncFromSheets=async()=>{
     toast(`${window._recs.length} ${window._lang==='en'?'records imported ✓':'سجل تم استيراده ✓'}`);
     goto(window._pg||'d');
   }catch(e){
-    console.error('Sync error:',e);
     setSS('s-off');
-    toast((window._lang==='en'?'Import error: ':'خطأ: ')+e.message,'err');
+    window._toastErr(window._lang==='en'?'Import error':'خطأ في الاستيراد',e);
   }
 };
 
@@ -656,12 +678,34 @@ function toast(m,t='ok'){
   e.style.color=t==='ok'?'#86efac':'#fca5a5';
   e.style.display='block';clearTimeout(_tt);_tt=setTimeout(()=>e.style.display='none',3000);
 }
+function errText(e){return (e&&(e.message||e.code))||String(e||'');}
+function toastErr(msg,e){
+  console.error(msg,e);
+  const d=errText(e);
+  toast(d?`${msg}: ${d}`:msg,'err');
+}
+window._errText=errText;
+window._toastErr=toastErr;
+window.addEventListener('unhandledrejection',ev=>{
+  console.error('Unhandled rejection:',ev.reason);
+  if(typeof toast==='function')toast((window._lang==='en'?'Unexpected error: ':'خطأ غير متوقع: ')+errText(ev.reason),'err');
+});
 function closeModal(){document.getElementById('modal-ov').style.display='none';}
 function confirmDel(id,key){delId=id;delKey=key;document.getElementById('modal-ov').style.display='flex';}
 async function doDelete(){
   if(!window._can('canDelete')){toast(T('noPermDelete')||'No permission','err');closeModal();return;}
+  const prev=window._recs;
   window._recs=window._recs.filter(r=>r.id!==delId);
-  if(delKey&&window._delFB)await window._delFB(delKey);
+  if(delKey&&window._delFB){
+    try{
+      await window._delFB(delKey);
+    }catch(e){
+      window._recs=prev; // keep local state consistent with the server
+      closeModal();renderL();
+      toastErr(window._lang==='en'?'Delete failed':'فشل الحذف',e);
+      return;
+    }
+  }
   closeModal();toast(window._lang==='en'?'Deleted':'تم الحذف','err');
   renderL();
   if(window._can('canSync'))window.syncToSheets();
@@ -892,10 +936,20 @@ async function saveRec(){
     custodian:(document.getElementById('fcust')?.value||'').trim(),approval:(document.getElementById('fapp')?.value||'').trim(),
     updatedBy:window._cu?.email||'',updatedAt:new Date().toISOString(),
   };
+  const prev=window._recs;
   if(editId)window._recs=window._recs.map(r=>r.id===editId?rec:r);
   else{window._recs.push(rec);if(code)EQ_MAP[code]=name;}
+  if(window._saveFB){
+    try{
+      await window._saveFB(rec);
+    }catch(e){
+      window._recs=prev; // roll back the optimistic update
+      if(!editId)nid--;
+      toastErr(window._lang==='en'?'Save failed – record not stored':'فشل الحفظ – لم يتم تسجيل البيانات',e);
+      return;
+    }
+  }
   toast(window._lang==='en'?'Saved ✓':'تم الحفظ ✓');
-  if(window._saveFB)await window._saveFB(rec);
   if(window._can('canSync'))window.syncToSheets();
   goto('l');
 }
@@ -944,7 +998,16 @@ async function renderU(){
   </div>
   <div id="ulist" style="color:#64748b;text-align:center;padding:20px;">Loading...</div>
   </div>`;
-  const users=await window._getUsers(),entries=Object.entries(users);
+  let users;
+  try{
+    users=await window._getUsers();
+  }catch(e){
+    console.error('Could not load users:',e);
+    const ul=document.getElementById('ulist');
+    if(ul)ul.innerHTML=`<div style="color:#ef4444;text-align:center;padding:20px;">${window._lang==='en'?'Could not load users':'تعذر تحميل المستخدمين'}: ${errText(e)}</div>`;
+    return;
+  }
+  const entries=Object.entries(users||{});
   const RC={admin:'#f59e0b',editor:'#3b82f6',viewer:'#94a3b8'},RB={admin:'#78350f',editor:'#1e3a5f',viewer:'#1e293b'};
   document.getElementById('ulist').innerHTML=entries.length===0?`<div style="color:#64748b;text-align:center;padding:40px;">${T('noRecs')}</div>`:
     entries.map(([uid,u])=>`<div class="card" style="padding:18px;margin-bottom:10px;">
@@ -972,8 +1035,21 @@ async function renderU(){
       </div>
     </div>`).join('');
 }
-async function changeRole(uid,role,name){await window._updRole(uid,role);toast(`${name} → ${role} ✓`);setTimeout(renderU,500);}
-function confirmDelUser(uid,name){if(!confirm(`Delete "${name}"?`))return;window._delUser(uid).then(()=>{toast(`Deleted ${name} ✓`);renderU();});}
+async function changeRole(uid,role,name){
+  try{
+    await window._updRole(uid,role);
+    toast(`${name} → ${role} ✓`);
+  }catch(e){
+    toastErr(window._lang==='en'?'Could not change role':'تعذر تغيير الصلاحية',e);
+  }
+  setTimeout(renderU,500);
+}
+function confirmDelUser(uid,name){
+  if(!confirm(`Delete "${name}"?`))return;
+  window._delUser(uid)
+    .then(()=>{toast(`Deleted ${name} ✓`);renderU();})
+    .catch(e=>toastErr(window._lang==='en'?'Could not delete user':'تعذر حذف المستخدم',e));
+}
 
 // NOTIFICATIONS
 function showNotif(){
@@ -998,7 +1074,12 @@ function showNotif(){
 async function markRead(){
   const data=window._notifs||{},updates={};
   Object.keys(data).forEach(k=>updates[`notifications/${k}/read`]=true);
-  if(Object.keys(updates).length&&window._fb)await window._fb.update(window._fb.ref(window._fb.db,'/'),updates);
+  if(!Object.keys(updates).length||!window._fb)return;
+  try{
+    await window._fb.update(window._fb.ref(window._fb.db,'/'),updates);
+  }catch(e){
+    toastErr(window._lang==='en'?'Could not mark notifications as read':'تعذر تحديد الإشعارات كمقروءة',e);
+  }
 }
 
 // SYNC MENU
@@ -1060,15 +1141,19 @@ if ('serviceWorker' in navigator) {
         // تحقق من تحديثات
         reg.addEventListener('updatefound', () => {
           const newWorker = reg.installing;
+          if (!newWorker) return;
           newWorker.addEventListener('statechange', () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
               // يوجد تحديث - يمكن إشعار المستخدم
               console.log('🔄 Update available');
             }
+            if (newWorker.state === 'redundant') {
+              console.error('Service worker update failed to install');
+            }
           });
         });
       })
-      .catch(err => console.log('SW error:', err));
+      .catch(err => console.error('Service worker registration failed:', err));
   });
 }
 
@@ -1130,10 +1215,18 @@ async function installPWA() {
   
   if (_deferredPrompt) {
     // عرض حوار التثبيت الرسمي من Android
-    _deferredPrompt.prompt();
-    const { outcome } = await _deferredPrompt.userChoice;
-    console.log('PWA install outcome:', outcome);
-    _deferredPrompt = null;
+    try {
+      _deferredPrompt.prompt();
+      const { outcome } = await _deferredPrompt.userChoice;
+      console.log('PWA install outcome:', outcome);
+    } catch (e) {
+      console.error('PWA install prompt failed:', e);
+      if (typeof toast === 'function') {
+        toast((window._lang === 'en' ? 'Install failed: ' : 'فشل التثبيت: ') + (e && e.message || e), 'err');
+      }
+    } finally {
+      _deferredPrompt = null;
+    }
   }
   
   dismissPWA();

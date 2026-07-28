@@ -20,8 +20,15 @@ const STATIC_ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(STATIC_ASSETS))
+      // one unreachable asset must not abort the whole install
+      .then(cache => Promise.all(STATIC_ASSETS.map(
+        asset => cache.add(asset).catch(err => console.error('[SW] Failed to cache', asset, err))
+      )))
       .then(() => self.skipWaiting()) // تفعيل فوري
+      .catch(err => {
+        console.error('[SW] Install failed:', err);
+        throw err;
+      })
   );
 });
 
@@ -33,8 +40,20 @@ self.addEventListener('activate', event => {
         keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim()) // التحكم في كل التبويبات
+      .catch(err => {
+        console.error('[SW] Activate failed:', err);
+        throw err;
+      })
   );
 });
+
+// استجابة واضحة بدل undefined عند فشل الشبكة والكاش معاً
+function offlineResponse(request) {
+  return new Response(
+    JSON.stringify({ error: 'offline', url: request.url }),
+    { status: 504, statusText: 'Gateway Timeout', headers: { 'Content-Type': 'application/json' } }
+  );
+}
 
 // ── اعتراض الطلبات ───────────────────────────────────────────
 self.addEventListener('fetch', event => {
@@ -48,7 +67,10 @@ self.addEventListener('fetch', event => {
     url.hostname.includes('gstatic.com')
   ) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
+      fetch(event.request).catch(err => {
+        console.warn('[SW] Network request failed:', event.request.url, err);
+        return caches.match(event.request).then(cached => cached || offlineResponse(event.request));
+      })
     );
     return;
   }
@@ -59,10 +81,15 @@ self.addEventListener('fetch', event => {
       const fetchPromise = fetch(event.request).then(response => {
         if (response && response.ok) {
           const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          caches.open(CACHE_NAME)
+            .then(cache => cache.put(event.request, clone))
+            .catch(err => console.warn('[SW] Cache write failed:', event.request.url, err));
         }
         return response;
-      }).catch(() => cached);
+      }).catch(err => {
+        console.warn('[SW] Network request failed:', event.request.url, err);
+        return cached || offlineResponse(event.request);
+      });
       
       return cached || fetchPromise;
     })
