@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://api.emailjs.com; base-uri 'none'; object-src 'none'; form-action 'none'"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#0f172a"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -198,6 +199,18 @@ body.en .nbadge{right:auto;left:-5px;}
   </nav>
 </div>
 
+<!-- HTML ESCAPING HELPERS -->
+<script>
+// esc: يمنع حقن HTML/JS عند إدراج بيانات المستخدمين داخل القوالب (XSS)
+window.esc = v => v==null ? '' : String(v).replace(/[&<>"'`=\/]/g, c => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;','=':'&#61;','/':'&#47;'
+}[c]));
+// num / key: للقيم التي تُدرج داخل onclick أو داخل نصوص JS
+window.num = v => Number(v)||0;
+window.key = v => String(v==null?'':v).replace(/[^A-Za-z0-9_-]/g,'');
+const esc = window.esc, num = window.num, key = window.key;
+</script>
+
 <!-- PERMISSIONS -->
 <script>
 window._PERMS = {
@@ -207,7 +220,7 @@ window._PERMS = {
 };
 window._role = 'viewer';
 window._can  = p => !!(window._PERMS[window._role]?.[p]);
-window._m    = (v,u='ج.م') => window._can('seeMoney') ? (isNaN(v)?v:Number(v).toLocaleString('ar-EG'))+(u?' '+u:'') : '0'+(u?' '+u:'');
+window._m    = (v,u='ج.م') => window._can('seeMoney') ? window.esc(isNaN(v)?v:Number(v).toLocaleString('ar-EG'))+(u?' '+u:'') : '0'+(u?' '+u:'');
 </script>
 
 <!-- LANGUAGE -->
@@ -472,41 +485,42 @@ window.doRegister=async()=>{
 
 window.doLogout=async()=>await signOut(auth);
 
-// Google Sheets sync
-window._getToken=async()=>{
-  const now=Math.floor(Date.now()/1000);
-  const b64u=s=>btoa(s).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
-  const h=b64u(JSON.stringify({alg:'RS256',typ:'JWT'}));
-  const c=b64u(JSON.stringify({iss:'sheets-sync@elamar-equipment.iam.gserviceaccount.com',scope:'https://www.googleapis.com/auth/spreadsheets',aud:'https://oauth2.googleapis.com/token',exp:now+3600,iat:now}));
-  const pk=`-----BEGIN PRIVATE KEY-----\nMIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDhtJNv+n56S1rr\nvtuhrVZCQN53HY/aYasRi314BeHC/X4YLNQsR4QU3LkszzqN0rOaNgh4OIjT7goB\nxIXcmMdaJ88NgZz64zPoHxZ2ex4XJliAg+p6j2iSGfjvhbJhkUGHmOeOxglj75DD\naPr1O5zeOO8Nz68NvOTijf3PDwMPwoVyvWHwunLHhfs9Mr6Afn+EWqkJnuvirwpe\nL692qxhgCKPZS5ZDvldAN03d5zU0a8yDuaXFax4oylLIKylYX1d/bIxfgt8WjoAu\niIXXEdsVUTo6EanIwx8gIgm72KXC2EBLxky6TsjKAcEAvwGVLPM6nvNTutS4vbud\naDFY1ws1AgMBAAECggEACLeZNCt4DrrHVbCRj1fVq4m8LdyPQu91FHXkkCn7U1/I\nACCxxyNcohOjoUFAW9w7QeWmrmynODbgMxDx3JhtUU7qoR++6N+1OwNXB5dvYj8s\nZDZJbEIKrLiNE+8qzw2K+t+NyJwJySQmXVhkzOuS/kWI/L8R3erMP5sdUOMdtVI1\nj/6A6JmH7EK7KLrbwftjFN8ZPX199Z84oaD9PUPed6YAFe+XDbOJFGUJjAHjb3+U\n3ZmftZEE2jLUNwUYGSd9ruGYpbcm+IL1hWwE+brv+0vsgC0q2bLtEAG4btprpZBS\ncT58FpqAQSUhMXebn/L+dIGMORlul/ByZ/oUFG329wKBgQD7g79YBX7oafebIrAT\ntgilHzy1lzAXATls9bhAgk/aWXGFUWgZaVocAe8jvXsDVUzwlCkfYTSJXWY2ggyM\nV0emvgir8Kvjjb3YeZs3WSYHzZ2GOUo5VvnJLjOXcrbqmkhB6s3uk2LDIWdUztXJ\nzFrTxeAJRPJovPmiXHfSeZCJewKBgQDluwAJo4OiMBy8ogj7LcxNxMJxRZ8lvyv+\nYcd289b6t0RL3Uy5Wvsek9EhNH0KTcx6a1fSchjFLzbCH6fL7K/niQKyKfv7C78r\n7KraCePDaUorCJ4A0TeNCflTMd4i7cUkQ/v99bVwLVOKW7w8QzQ4fOu/DwlznZn0\nxFqcjKPnDwKBgEP8WdV+Ls6+DhsWJkg9tVqE9hET3ADr6MzmIrb1QoaAFOp3lc8A\npkXZ0/1yM3U0Mob5VaBQ0zWqVH25a5Dn6stMpOVtOdlZsA562JT+eQQ09TaZ99FG\nDGDwJyvx6zXBHHUM9jteBZ0/Q0IuYqWYopiJ7UQ0Kd5b7pKPsifnikVPAoGAHtKV\nMbXfnm4oHOL8o37Ej5abpAj8Tls08t95nKsgp+jY3/jkJ2ZelP6uK29Ya35+tdob\nIWAvlJ0+EpOetsyd2UnXs8HQTiGIV8NcNP7osTo6OkXgtSlc865n5lKlhDg0oCYC\n9FL4MgHS2JhwTAGUSxPvqWXCFeIKWv3RTnnML98CgYBcOGtHMOL8n9JMkTf5xsHJ\npBwW+YUhRrJ+D6o+1hUIEU2jc6GFnLeLE+63qu/HTKVuBOru97k9tg9cAlTyX8t5\nzQaztK5ixLD42qn7IohZZXtkCioyNbzp4MDuxFhIeUaa51OjTWEeCDkzlmwQt44f\n4wBSlrZMHg19+wd6YZ+N+Q==\n-----END PRIVATE KEY-----`.replace(/\\n/g,'\n');
-  const body=pk.replace('-----BEGIN PRIVATE KEY-----','').replace('-----END PRIVATE KEY-----','').replace(/\s/g,'');
-  const bin=Uint8Array.from(atob(body),c=>c.charCodeAt(0));
-  const key=await crypto.subtle.importKey('pkcs8',bin.buffer,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
-  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,new TextEncoder().encode(`${h}.${c}`));
-  const sb64=btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
-  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${h}.${c}.${sb64}`});
-  return(await r.json()).access_token;
+// ── مزامنة Google Sheets عبر خادم وسيط (Proxy) ───────────────
+// تنبيه أمني: لا تضع مفتاح حساب الخدمة (service account private key) في هذا الملف.
+// الملف يُحمَّل في متصفح كل مستخدم، فأي شخص يستطيع قراءته واستخدامه.
+// المزامنة تمر عبر endpoint على السيرفر يحفظ بيانات حساب الخدمة ويتحقق من
+// هوية المستخدم وصلاحيته قبل القراءة/الكتابة في الشيت.
+// الإعداد: window.ELAMAR_SHEETS_PROXY='https://...'  أو localStorage.elamar_sheets_proxy
+window._sheetsProxyURL=()=>String(window.ELAMAR_SHEETS_PROXY||localStorage.getItem('elamar_sheets_proxy')||'').trim().replace(/\/+$/,'');
+window._sheetsProxy=async(path,opts={})=>{
+  const base=window._sheetsProxyURL();
+  if(!base)throw new Error('SHEETS_PROXY_NOT_CONFIGURED');
+  const user=window._fb?.auth?.currentUser;
+  if(!user)throw new Error('NOT_AUTHENTICATED');
+  const idToken=await user.getIdToken();
+  const res=await fetch(base+path,{...opts,headers:{'Content-Type':'application/json',Authorization:`Bearer ${idToken}`,...(opts.headers||{})}});
+  if(!res.ok)throw new Error('SHEETS_PROXY_'+res.status);
+  return res.json();
 };
-const SID='1zoRc6eI_wS8USQBMq-z663b70GnAR1w4XgY2NGGge0M';
+window._syncErrMsg=e=>e&&e.message==='SHEETS_PROXY_NOT_CONFIGURED'
+  ?(window._lang==='en'?'Google Sheets sync is not configured (missing server endpoint)':'مزامنة Google Sheets غير مضبوطة (لا يوجد خادم وسيط)')
+  :(window._lang==='en'?'Sync error':'خطأ في المزامنة');
 const HDRS=['id','equipmentCode','equipmentName','description','unit','qty','unitPrice','total','expenseType','status','location','date','invoiceNo','supplier','custodian','approval','updatedBy','updatedAt'];
 
 window.syncToSheets=async()=>{
+  if(!window._can('canSync')){toast(window._lang==='en'?'No permission':'ليس لديك صلاحية','err');return;}
   setSS('s-sync');
   try{
-    const token=await window._getToken();
     const rows=[HDRS,...window._recs.map(r=>HDRS.map(h=>r[h]||''))];
-    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/${encodeURIComponent('كارته معدات')}!A1:Z10000:clear`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}});
-    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/${encodeURIComponent('كارته معدات')}!A1?valueInputOption=RAW`,{method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({values:rows})});
+    await window._sheetsProxy('/sheets/export',{method:'POST',body:JSON.stringify({values:rows})});
     setSS('s-on');toast(window._lang==='en'?'Synced to Google Sheets ✓':'تم الرفع لـ Google Sheets ✓');
-  }catch(e){setSS('s-off');toast(window._lang==='en'?'Sync error':'خطأ في المزامنة','err');}
+  }catch(e){setSS('s-off');toast(window._syncErrMsg(e),'err');}
 };
 
 window.syncFromSheets=async()=>{
+  if(!window._can('canSync')){toast(window._lang==='en'?'No permission':'ليس لديك صلاحية','err');return;}
   setSS('s-sync');
   try{
-    const token=await window._getToken();
-    if(!token){toast('فشل الحصول على Token','err');setSS('s-off');return;}
-
     // Map Arabic headers to English field names
     const AR_MAP={
       'كود المعدة':'equipmentCode','اسم المعدة':'equipmentName','البيان':'description',
@@ -522,23 +536,7 @@ window.syncFromSheets=async()=>{
       'approval':'approval','updatedBy':'updatedBy','updatedAt':'updatedAt',
     };
 
-    // Try sheet by name first, then by index
-    const sheetName = encodeURIComponent('كارته معدات');
-    let res = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/${sheetName}!A1:Z5000`,
-      {headers:{Authorization:`Bearer ${token}`}}
-    );
-    let d = await res.json();
-
-    // If failed, try first sheet (index)
-    if(!d.values || d.values.length < 2){
-      res = await fetch(
-        `https://sheets.googleapis.com/v4/spreadsheets/${SID}/values/A1:Z5000`,
-        {headers:{Authorization:`Bearer ${token}`}}
-      );
-      d = await res.json();
-    }
-
+    const d = await window._sheetsProxy('/sheets/import');
     const rows = d.values||[];
     if(rows.length < 2){
       const errMsg = d.error ? `خطأ: ${d.error.message}` : (window._lang==='en'?'Sheet is empty or cannot be read':'الشيت فاضي أو لا يمكن قراءته');
@@ -569,7 +567,7 @@ window.syncFromSheets=async()=>{
   }catch(e){
     console.error('Sync error:',e);
     setSS('s-off');
-    toast((window._lang==='en'?'Import error: ':'خطأ: ')+e.message,'err');
+    toast(window._syncErrMsg(e),'err');
   }
 };
 
@@ -599,7 +597,7 @@ let nid=9999,editId=null,delId=null,delKey=null;
 let sv='',fs='الكل',fe='الكل',fq='الكل',pn=1;
 const PS=30;
 const fmt=n=>Number(n||0).toLocaleString('ar-EG');
-const bdg=s=>`<span class="badge" style="background:${SB2(s)};color:${SC2(s)};">${s||''}</span>`;
+const bdg=s=>`<span class="badge" style="background:${SB2(s)};color:${SC2(s)};">${esc(s)}</span>`;
 let _tt;
 function toast(m,t='ok'){
   const e=document.getElementById('toast');
@@ -660,7 +658,7 @@ function renderD(){
     <div class="card" style="padding:18px;">
       <div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('equipStatus')}</div>
       ${bySt.filter(x=>x.n>0).map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <span style="font-size:13px;font-weight:600;color:${SC2(x.s)};">${x.s}</span>
+        <span style="font-size:13px;font-weight:600;color:${SC2(x.s)};">${esc(x.s)}</span>
         <div style="display:flex;align-items:center;gap:8px;">
           <div style="width:90px;height:7px;background:#0f172a;border-radius:4px;overflow:hidden;"><div style="width:${Math.round(x.n/recs.length*100)}%;height:100%;background:${SC2(x.s)};border-radius:4px;"></div></div>
           <span style="font-size:13px;font-weight:800;color:#f1f5f9;">${x.n}</span>
@@ -669,7 +667,7 @@ function renderD(){
     </div>
     <div class="card" style="padding:18px;">
       <div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('expTypes')}</div>
-      ${byExp.slice(0,6).map(e=>`<div class="bar-row"><div class="bar-label"><span style="color:#e2e8f0;font-weight:600;">${e.t}</span><span style="color:#3b82f6;font-weight:800;">${window._m(e.v)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${byExp[0]?.v?Math.round(e.v/byExp[0].v*100):0}%;background:linear-gradient(90deg,#3b82f6,#6366f1);"></div></div></div>`).join('')}
+      ${byExp.slice(0,6).map(e=>`<div class="bar-row"><div class="bar-label"><span style="color:#e2e8f0;font-weight:600;">${esc(e.t)}</span><span style="color:#3b82f6;font-weight:800;">${window._m(e.v)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${byExp[0]?.v?Math.round(e.v/byExp[0].v*100):0}%;background:linear-gradient(90deg,#3b82f6,#6366f1);"></div></div></div>`).join('')}
     </div>
   </div>
   <div class="card" style="padding:18px;margin-bottom:16px;">
@@ -677,14 +675,14 @@ function renderD(){
       <div style="font-size:14px;font-weight:900;color:#f1f5f9;">${T('lastRecs')}</div>
       <button class="btn btn-blue btn-sm" onclick="goto('l')">${T('viewAll')}</button>
     </div>
-    ${recent.map(r=>`<div onclick="editForm(${r.id})" style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1e293b;cursor:pointer;">
-      <div style="flex:1;min-width:0;"><div style="font-weight:700;color:#f1f5f9;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.equipmentName||''}</div><div style="font-size:11px;color:#64748b;">${r.date||''} · ${r.expenseType||''}</div></div>
+    ${recent.map(r=>`<div onclick="editForm(${num(r.id)})" style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1e293b;cursor:pointer;">
+      <div style="flex:1;min-width:0;"><div style="font-weight:700;color:#f1f5f9;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.equipmentName)}</div><div style="font-size:11px;color:#64748b;">${esc(r.date)} · ${esc(r.expenseType)}</div></div>
       <div style="text-align:left;flex-shrink:0;margin-right:10px;margin-left:10px;"><div style="font-weight:800;color:#22c55e;font-size:14px;">${window._m(r.total)}</div>${bdg(r.status)}</div>
     </div>`).join('')}
   </div>
   <div class="card" style="padding:18px;">
     <div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('topEquip')}</div>
-    ${byEq.slice(0,8).map(e=>`<div class="bar-row"><div class="bar-label"><span style="color:#e2e8f0;font-weight:600;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e.n}</span><span style="color:#22c55e;font-weight:800;">${window._m(e.v)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${byEq[0]?.v?Math.round(e.v/byEq[0].v*100):0}%;background:linear-gradient(90deg,#22c55e,#16a34a);"></div></div></div>`).join('')}
+    ${byEq.slice(0,8).map(e=>`<div class="bar-row"><div class="bar-label"><span style="color:#e2e8f0;font-weight:600;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.n)}</span><span style="color:#22c55e;font-weight:800;">${window._m(e.v)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${byEq[0]?.v?Math.round(e.v/byEq[0].v*100):0}%;background:linear-gradient(90deg,#22c55e,#16a34a);"></div></div></div>`).join('')}
   </div>
 </div>`;
 }
@@ -696,7 +694,7 @@ function renderL(){
   const filt=getFilt(),tp=Math.max(1,Math.ceil(filt.length/PS));pn=Math.min(pn,tp);
   const page=filt.slice((pn-1)*PS,pn*PS),tot=filt.reduce((s,r)=>s+Number(r.total||0),0);
   const canE=window._can('canEdit'),canD=window._can('canDelete');
-  const eqOpts=EQ_CODES.map(c=>`<option value="${c}" ${fq===c?'selected':''}>${c} – ${EQ_MAP[c]||''}</option>`).join('');
+  const eqOpts=EQ_CODES.map(c=>`<option value="${esc(c)}" ${fq===c?'selected':''}>${esc(c)} – ${esc(EQ_MAP[c])}</option>`).join('');
   document.getElementById('pg-l').innerHTML=`<div class="fade">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
     <div><h2 style="font-size:20px;font-weight:900;color:#f1f5f9;">${T('navRecs')}</h2><p style="color:#64748b;font-size:12px;">${filt.length.toLocaleString()} / ${window._recs.length.toLocaleString()}</p></div>
@@ -707,7 +705,7 @@ function renderL(){
   </div>
   <div class="card" style="padding:14px;margin-bottom:12px;">
     <div style="display:flex;flex-direction:column;gap:9px;">
-      <input class="field" id="srch" placeholder="${T('searchPlh')}" value="${sv}" oninput="sv=this.value;pn=1;renderL()"/>
+      <input class="field" id="srch" placeholder="${T('searchPlh')}" value="${esc(sv)}" oninput="sv=this.value;pn=1;renderL()"/>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <select class="field" onchange="fs=this.value;pn=1;renderL()"><option value="الكل" ${fs==='الكل'?'selected':''}>${T('allStatus')}</option>${STATUSES.map(s=>`<option value="${s}" ${fs===s?'selected':''}>${s}</option>`).join('')}</select>
         <select class="field" onchange="fe=this.value;pn=1;renderL()"><option value="الكل" ${fe==='الكل'?'selected':''}>${T('allExpense')}</option>${EXP.map(t=>`<option value="${t}" ${fe===t?'selected':''}>${t}</option>`).join('')}</select>
@@ -724,20 +722,20 @@ function renderL(){
       <thead><tr><th>#</th><th>${T('thCode')}</th><th>${T('thEquip')}</th><th>${T('thDesc')}</th><th>${T('thExp')}</th><th>${T('thStatus')}</th><th>${T('thQty')}</th><th>${T('thTotal')}</th><th>${T('thDate')}</th><th>${T('thSup')}</th>${(canE||canD)?`<th>${T('thAction')}</th>`:''}</tr></thead>
       <tbody>
         ${page.length===0?`<tr><td colspan="11" style="text-align:center;padding:36px;color:#64748b;">${T('noRecs')}</td></tr>`:''}
-        ${page.map((r,i)=>`<tr onclick="editForm(${r.id})" style="cursor:pointer;">
+        ${page.map((r,i)=>`<tr onclick="editForm(${num(r.id)})" style="cursor:pointer;">
           <td style="color:#475569;font-size:11px;">${(pn-1)*PS+i+1}</td>
-          <td style="color:#3b82f6;font-weight:700;white-space:nowrap;">${r.equipmentCode||''}</td>
-          <td style="color:#f1f5f9;font-weight:600;white-space:nowrap;">${r.equipmentName||''}</td>
-          <td style="color:#94a3b8;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.description||''}</td>
-          <td><span style="font-size:11px;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:2px 7px;color:#94a3b8;">${r.expenseType||''}</span></td>
+          <td style="color:#3b82f6;font-weight:700;white-space:nowrap;">${esc(r.equipmentCode)}</td>
+          <td style="color:#f1f5f9;font-weight:600;white-space:nowrap;">${esc(r.equipmentName)}</td>
+          <td style="color:#94a3b8;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.description)}</td>
+          <td><span style="font-size:11px;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:2px 7px;color:#94a3b8;">${esc(r.expenseType)}</span></td>
           <td>${bdg(r.status)}</td>
-          <td style="color:#e2e8f0;text-align:center;white-space:nowrap;">${r.qty} ${r.unit||''}</td>
+          <td style="color:#e2e8f0;text-align:center;white-space:nowrap;">${esc(r.qty)} ${esc(r.unit)}</td>
           <td style="color:#22c55e;font-weight:700;white-space:nowrap;">${window._m(r.total)}</td>
-          <td style="color:#64748b;white-space:nowrap;">${r.date||''}</td>
-          <td style="color:#94a3b8;white-space:nowrap;">${r.supplier||''}</td>
+          <td style="color:#64748b;white-space:nowrap;">${esc(r.date)}</td>
+          <td style="color:#94a3b8;white-space:nowrap;">${esc(r.supplier)}</td>
           ${(canE||canD)?`<td onclick="event.stopPropagation()"><div style="display:flex;gap:5px;">
-            ${canE?`<button onclick="editForm(${r.id})" style="background:#1e3a5f;border:none;border-radius:7px;padding:5px 9px;color:#3b82f6;cursor:pointer;">✏️</button>`:''}
-            ${canD?`<button onclick="confirmDel(${r.id},'${r._fbKey||''}')" style="background:#7f1d1d;border:none;border-radius:7px;padding:5px 9px;color:#ef4444;cursor:pointer;">🗑</button>`:''}
+            ${canE?`<button onclick="editForm(${num(r.id)})" style="background:#1e3a5f;border:none;border-radius:7px;padding:5px 9px;color:#3b82f6;cursor:pointer;">✏️</button>`:''}
+            ${canD?`<button onclick="confirmDel(${num(r.id)},'${key(r._fbKey)}')" style="background:#7f1d1d;border:none;border-radius:7px;padding:5px 9px;color:#ef4444;cursor:pointer;">🗑</button>`:''}
           </div></td>`:''}
         </tr>`).join('')}
       </tbody>
@@ -748,20 +746,20 @@ function renderL(){
     </div>
   </div>
   <div class="rcards">
-    ${page.map(r=>`<div class="card" onclick="editForm(${r.id})" style="padding:14px;margin-bottom:9px;cursor:pointer;">
+    ${page.map(r=>`<div class="card" onclick="editForm(${num(r.id)})" style="padding:14px;margin-bottom:9px;cursor:pointer;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
-        <div style="flex:1;min-width:0;"><div style="font-weight:800;color:#f1f5f9;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.equipmentName||''}</div><div style="font-size:11px;color:#3b82f6;font-weight:600;">${r.equipmentCode||''}</div></div>
+        <div style="flex:1;min-width:0;"><div style="font-weight:800;color:#f1f5f9;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.equipmentName)}</div><div style="font-size:11px;color:#3b82f6;font-weight:600;">${esc(r.equipmentCode)}</div></div>
         <div style="font-size:15px;font-weight:900;color:#22c55e;flex-shrink:0;">${window._m(r.total)}</div>
       </div>
-      <div style="font-size:11px;color:#94a3b8;margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.description||''}</div>
+      <div style="font-size:11px;color:#94a3b8;margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.description)}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div style="display:flex;gap:5px;">${bdg(r.status)}<span style="font-size:10px;background:#0f172a;border:1px solid #334155;color:#94a3b8;border-radius:6px;padding:2px 6px;">${r.expenseType||''}</span></div>
+        <div style="display:flex;gap:5px;">${bdg(r.status)}<span style="font-size:10px;background:#0f172a;border:1px solid #334155;color:#94a3b8;border-radius:6px;padding:2px 6px;">${esc(r.expenseType)}</span></div>
         ${(canE||canD)?`<div style="display:flex;gap:5px;" onclick="event.stopPropagation()">
-          ${canE?`<button onclick="editForm(${r.id})" style="background:#1e3a5f;border:none;border-radius:7px;padding:5px 10px;color:#3b82f6;cursor:pointer;">✏️</button>`:''}
-          ${canD?`<button onclick="confirmDel(${r.id},'${r._fbKey||''}')" style="background:#7f1d1d;border:none;border-radius:7px;padding:5px 10px;color:#ef4444;cursor:pointer;">🗑</button>`:''}
+          ${canE?`<button onclick="editForm(${num(r.id)})" style="background:#1e3a5f;border:none;border-radius:7px;padding:5px 10px;color:#3b82f6;cursor:pointer;">✏️</button>`:''}
+          ${canD?`<button onclick="confirmDel(${num(r.id)},'${key(r._fbKey)}')" style="background:#7f1d1d;border:none;border-radius:7px;padding:5px 10px;color:#ef4444;cursor:pointer;">🗑</button>`:''}
         </div>`:''}
       </div>
-      <div style="font-size:11px;color:#475569;margin-top:5px;">${r.date||''} · ${r.supplier||''}</div>
+      <div style="font-size:11px;color:#475569;margin-top:5px;">${esc(r.date)} · ${esc(r.supplier)}</div>
     </div>`).join('')}
   </div>
   ${tp>1?`<div class="pager"><button class="pgbtn" onclick="pn=1;renderL()" ${pn===1?'disabled':''}>«</button><button class="pgbtn" onclick="pn--;renderL()" ${pn===1?'disabled':''}>‹</button>${Array.from({length:Math.min(5,tp)},(_,i)=>{let p;const h=2;if(tp<=5)p=i+1;else if(pn<=h+1)p=i+1;else if(pn>=tp-h)p=tp-4+i;else p=pn-h+i;return`<button class="pgbtn ${p===pn?'cur':''}" onclick="pn=${p};renderL()">${p}</button>`;}).join('')}<button class="pgbtn" onclick="pn++;renderL()" ${pn===tp?'disabled':''}>›</button><button class="pgbtn" onclick="pn=${tp};renderL()" ${pn===tp?'disabled':''}>»</button></div>`:''}
@@ -788,9 +786,9 @@ function renderF(rec){
   <div class="card" style="padding:20px;margin-bottom:12px;">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:11px;border-bottom:1px solid #334155;"><div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);display:flex;align-items:center;justify-content:center;">⚙️</div><span style="font-weight:800;font-size:14px;color:#f1f5f9;">${T('secEquip')}</span></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-      <div><label>${T('lCode')}</label><input class="field" id="fc" list="eql" value="${v.equipmentCode||''}" oninput="autoN()" ${ro}/><datalist id="eql">${EQ_OPTS}</datalist></div>
-      <div><label>${T('lName')}</label><input class="field" id="fn" value="${v.equipmentName||''}" ${ro}/></div>
-      <div style="grid-column:1/-1;"><label>${T('lDesc')}</label><textarea class="field" id="fd" rows="2" style="resize:vertical;" ${ro}>${v.description||''}</textarea></div>
+      <div><label>${T('lCode')}</label><input class="field" id="fc" list="eql" value="${esc(v.equipmentCode)}" oninput="autoN()" ${ro}/><datalist id="eql">${EQ_OPTS}</datalist></div>
+      <div><label>${T('lName')}</label><input class="field" id="fn" value="${esc(v.equipmentName)}" ${ro}/></div>
+      <div style="grid-column:1/-1;"><label>${T('lDesc')}</label><textarea class="field" id="fd" rows="2" style="resize:vertical;" ${ro}>${esc(v.description)}</textarea></div>
       <div><label>${T('lStatus')}</label><select class="field" id="fst" ${ro}>${ST_OPTS}</select></div>
       <div><label>${T('lLoc')}</label><select class="field" id="flo" ${ro}>${LO_OPTS}</select></div>
     </div>
@@ -799,8 +797,8 @@ function renderF(rec){
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:11px;border-bottom:1px solid #334155;"><div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#22c55e,#15803d);display:flex;align-items:center;justify-content:center;">💰</div><span style="font-weight:800;font-size:14px;color:#f1f5f9;">${T('secFin')}</span></div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
       <div><label>${T('lUnit')}</label><select class="field" id="fu" ${ro}>${UN_OPTS}</select></div>
-      <div><label>${T('lQty')}</label><input class="field" id="fq2" type="number" min="0" step="0.01" value="${v.qty||0}" oninput="calcT()" ${ro}/></div>
-      <div><label>${T('lPrice')}</label><input class="field" id="fp" type="number" min="0" step="0.01" value="${window._can('seeMoney')?v.unitPrice||0:''}" oninput="calcT()" ${ro} ${!window._can('seeMoney')?'placeholder=—':''}/></div>
+      <div><label>${T('lQty')}</label><input class="field" id="fq2" type="number" min="0" step="0.01" value="${esc(v.qty||0)}" oninput="calcT()" ${ro}/></div>
+      <div><label>${T('lPrice')}</label><input class="field" id="fp" type="number" min="0" step="0.01" value="${esc(window._can('seeMoney')?v.unitPrice||0:'')}" oninput="calcT()" ${ro} ${!window._can('seeMoney')?'placeholder=—':''}/></div>
     </div>
     <div style="margin-top:12px;background:linear-gradient(135deg,#1e3a5f,#172554);border:1px solid #3b82f6;border-radius:11px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
       <span style="color:#94a3b8;font-size:13px;">${T('lTotal')}</span>
@@ -808,16 +806,16 @@ function renderF(rec){
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
       <div><label>${T('lExp')}</label><select class="field" id="fe2" ${ro}>${EX_OPTS}</select></div>
-      <div><label>${T('lInv')}</label><input class="field" id="fi" value="${v.invoiceNo||''}" ${ro}/></div>
+      <div><label>${T('lInv')}</label><input class="field" id="fi" value="${esc(v.invoiceNo)}" ${ro}/></div>
     </div>
   </div>
   <div class="card" style="padding:20px;margin-bottom:14px;">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:11px;border-bottom:1px solid #334155;"><div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#b45309);display:flex;align-items:center;justify-content:center;">📋</div><span style="font-weight:800;font-size:14px;color:#f1f5f9;">${T('secAdmin')}</span></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-      <div><label>${T('lDate')}</label><input class="field" id="fdate" type="date" value="${v.date||''}" ${ro}/></div>
-      <div><label>${T('lSup')}</label><input class="field" id="fsup" list="supl" value="${v.supplier||''}" ${ro}/><datalist id="supl">${SU_OPTS}</datalist></div>
-      <div><label>${T('lCust')}</label><input class="field" id="fcust" value="${v.custodian||''}" ${ro}/></div>
-      <div><label>${T('lApproval')}</label><input class="field" id="fapp" value="${v.approval||''}" ${ro}/></div>
+      <div><label>${T('lDate')}</label><input class="field" id="fdate" type="date" value="${esc(v.date)}" ${ro}/></div>
+      <div><label>${T('lSup')}</label><input class="field" id="fsup" list="supl" value="${esc(v.supplier)}" ${ro}/><datalist id="supl">${SU_OPTS}</datalist></div>
+      <div><label>${T('lCust')}</label><input class="field" id="fcust" value="${esc(v.custodian)}" ${ro}/></div>
+      <div><label>${T('lApproval')}</label><input class="field" id="fapp" value="${esc(v.approval)}" ${ro}/></div>
     </div>
   </div>
   <div style="display:flex;gap:10px;">
@@ -867,10 +865,10 @@ function renderR(){
     {l:T('supCount'),v:new Set(recs.map(r=>r.supplier).filter(Boolean)).size,c:'#22c55e'},
   ].map(k=>`<div class="card" style="padding:14px;"><div style="font-size:11px;color:#64748b;margin-bottom:3px;">${k.l}</div><div style="font-size:16px;font-weight:900;color:${k.c};">${k.v}</div></div>`).join('')}</div>
   <div class="rep2">
-    <div class="card" style="padding:18px;"><div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('expByType')}</div>${byExp.map(e=>`<div class="bar-row"><div class="bar-label"><span style="color:#e2e8f0;font-weight:600;">${e.t}</span><span style="color:#3b82f6;font-weight:800;">${window._m(e.v)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(e.v/maxE*100)}%;background:linear-gradient(90deg,#3b82f6,#6366f1);"></div></div></div>`).join('')}</div>
-    <div class="card" style="padding:18px;"><div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('statusDist')}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">${bySt.map(x=>`<div style="background:#0f172a;border-radius:12px;padding:14px;border:1px solid ${SC2(x.s)}44;text-align:center;"><div style="font-size:26px;font-weight:900;color:${SC2(x.s)};">${x.n}</div><div style="font-size:11px;color:#94a3b8;margin-top:2px;">${x.s}</div><div style="font-size:10px;color:#64748b;">${recs.length>0?Math.round(x.n/recs.length*100):0}%</div></div>`).join('')}</div></div>
-    <div class="card" style="padding:18px;"><div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('topEquip15')}</div>${byEq.slice(0,15).map(e=>`<div class="bar-row"><div class="bar-label"><span style="color:#e2e8f0;font-weight:600;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e.n}</span><span style="color:#22c55e;font-weight:800;">${window._m(e.v)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(e.v/maxQ*100)}%;background:linear-gradient(90deg,#22c55e,#16a34a);"></div></div></div>`).join('')}</div>
-    <div class="card" style="padding:18px;"><div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('topSup')}</div>${bySup.slice(0,10).map((e,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #1e293b;"><div style="display:flex;align-items:center;gap:9px;"><span style="width:22px;height:22px;border-radius:50%;background:#334155;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#94a3b8;">${i+1}</span><span style="font-size:13px;color:#e2e8f0;font-weight:600;">${e.s}</span></div><span style="font-size:13px;color:#f59e0b;font-weight:800;">${window._m(e.v)}</span></div>`).join('')}</div>
+    <div class="card" style="padding:18px;"><div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('expByType')}</div>${byExp.map(e=>`<div class="bar-row"><div class="bar-label"><span style="color:#e2e8f0;font-weight:600;">${esc(e.t)}</span><span style="color:#3b82f6;font-weight:800;">${window._m(e.v)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(e.v/maxE*100)}%;background:linear-gradient(90deg,#3b82f6,#6366f1);"></div></div></div>`).join('')}</div>
+    <div class="card" style="padding:18px;"><div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('statusDist')}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">${bySt.map(x=>`<div style="background:#0f172a;border-radius:12px;padding:14px;border:1px solid ${SC2(x.s)}44;text-align:center;"><div style="font-size:26px;font-weight:900;color:${SC2(x.s)};">${x.n}</div><div style="font-size:11px;color:#94a3b8;margin-top:2px;">${esc(x.s)}</div><div style="font-size:10px;color:#64748b;">${recs.length>0?Math.round(x.n/recs.length*100):0}%</div></div>`).join('')}</div></div>
+    <div class="card" style="padding:18px;"><div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('topEquip15')}</div>${byEq.slice(0,15).map(e=>`<div class="bar-row"><div class="bar-label"><span style="color:#e2e8f0;font-weight:600;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.n)}</span><span style="color:#22c55e;font-weight:800;">${window._m(e.v)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(e.v/maxQ*100)}%;background:linear-gradient(90deg,#22c55e,#16a34a);"></div></div></div>`).join('')}</div>
+    <div class="card" style="padding:18px;"><div style="font-size:14px;font-weight:900;color:#f1f5f9;margin-bottom:14px;">${T('topSup')}</div>${bySup.slice(0,10).map((e,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #1e293b;"><div style="display:flex;align-items:center;gap:9px;"><span style="width:22px;height:22px;border-radius:50%;background:#334155;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#94a3b8;">${i+1}</span><span style="font-size:13px;color:#e2e8f0;font-weight:600;">${esc(e.s)}</span></div><span style="font-size:13px;color:#f59e0b;font-weight:800;">${window._m(e.v)}</span></div>`).join('')}</div>
   </div>
 </div>`;
 }
@@ -934,8 +932,8 @@ async function renderU(){
       const bg    = RB[role] || '#1e293b';
       const color = RC[role] || '#94a3b8';
       const icon  = role==='admin' ? '👑' : role==='editor' ? '✏️' : '👁️';
-      const name  = (u.name||'—').replace(/'/g,'"');
-      const email = (u.email||'').replace(/'/g,'"');
+      const name  = u.name||'—';
+      const email = u.email||'';
       const isMe  = uid === window._cu?.uid;
 
       return `<div class="card" style="padding:18px;margin-bottom:10px;">
@@ -944,26 +942,26 @@ async function renderU(){
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
               <div style="width:36px;height:36px;border-radius:50%;background:${bg};border:2px solid ${color};display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">${icon}</div>
               <div>
-                <div style="font-weight:800;color:#f1f5f9;font-size:14px;">${u.name||'—'}</div>
-                <div style="font-size:11px;color:#64748b;">${u.email||''}</div>
+                <div style="font-weight:800;color:#f1f5f9;font-size:14px;">${esc(u.name||'—')}</div>
+                <div style="font-size:11px;color:#64748b;">${esc(u.email)}</div>
               </div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-              ${u.phone ? `<span style="font-size:11px;background:#1e293b;border:1px solid #334155;border-radius:6px;padding:2px 8px;color:#94a3b8;">📱 ${u.phone}</span>` : ''}
-              ${u.createdAt ? `<span style="font-size:11px;background:#1e293b;border:1px solid #334155;border-radius:6px;padding:2px 8px;color:#64748b;">📅 ${u.createdAt.slice(0,10)}</span>` : ''}
-              <span style="font-size:11px;font-weight:700;background:${bg};color:${color};border-radius:6px;padding:2px 8px;">${role}</span>
+              ${u.phone ? `<span style="font-size:11px;background:#1e293b;border:1px solid #334155;border-radius:6px;padding:2px 8px;color:#94a3b8;">📱 ${esc(u.phone)}</span>` : ''}
+              ${u.createdAt ? `<span style="font-size:11px;background:#1e293b;border:1px solid #334155;border-radius:6px;padding:2px 8px;color:#64748b;">📅 ${esc(u.createdAt.slice(0,10))}</span>` : ''}
+              <span style="font-size:11px;font-weight:700;background:${bg};color:${color};border-radius:6px;padding:2px 8px;">${esc(role)}</span>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;min-width:200px;">
             <label style="margin-bottom:0;">${T('changeRole')}</label>
-            <select class="field" data-uid="${uid}" data-name="${name}" onchange="changeRole(this.dataset.uid,this.value,this.dataset.name)">
+            <select class="field" data-uid="${esc(uid)}" data-name="${esc(name)}" onchange="changeRole(this.dataset.uid,this.value,this.dataset.name)">
               <option value="viewer" ${role==='viewer'?'selected':''}>${T('vOpt')}</option>
               <option value="editor" ${role==='editor'?'selected':''}>${T('eOpt')}</option>
               <option value="admin"  ${role==='admin'?'selected':''}>${T('aOpt')}</option>
             </select>
             ${isMe
               ? `<div style="font-size:11px;color:#475569;text-align:center;">${T('myAccount')}</div>`
-              : `<button data-uid="${uid}" data-name="${name}" onclick="confirmDelUser(this.dataset.uid,this.dataset.name)" style="background:#7f1d1d;border:none;border-radius:8px;padding:7px;color:#ef4444;cursor:pointer;font-family:var(--ff);font-size:12px;font-weight:700;">${T('delUser')}</button>`
+              : `<button data-uid="${esc(uid)}" data-name="${esc(name)}" onclick="confirmDelUser(this.dataset.uid,this.dataset.name)" style="background:#7f1d1d;border:none;border-radius:8px;padding:7px;color:#ef4444;cursor:pointer;font-family:var(--ff);font-size:12px;font-weight:700;">${T('delUser')}</button>`
             }
           </div>
         </div>
@@ -973,7 +971,7 @@ async function renderU(){
   } catch(e) {
     console.error('renderU error:', e);
     const ulist = document.getElementById('ulist');
-    if(ulist) ulist.innerHTML = `<div style="color:#ef4444;text-align:center;padding:20px;">❌ خطأ في التحميل: ${e.message}</div>`;
+    if(ulist) ulist.innerHTML = `<div style="color:#ef4444;text-align:center;padding:20px;">❌ خطأ في التحميل: ${esc(e.message)}</div>`;
   }
 }
 async function changeRole(uid,role,name){await window._updRole(uid,role);toast(`${name} → ${role} ✓`);setTimeout(renderU,500);}
@@ -992,7 +990,7 @@ function showNotif(){
     ${entries.length===0?`<div style="padding:40px;text-align:center;color:#64748b;">${T('noNotif')}</div>`:
       entries.map(([k,n])=>`<div style="padding:14px 18px;border-bottom:1px solid #1e293b;display:flex;gap:12px;align-items:flex-start;">
         <span style="font-size:20px;flex-shrink:0;">👤</span>
-        <div style="flex:1;"><div style="font-size:13px;color:#e2e8f0;font-weight:600;">${n.msg||''}</div><div style="font-size:11px;color:#64748b;margin-top:3px;">${n.time?new Date(n.time).toLocaleString():''}</div></div>
+        <div style="flex:1;"><div style="font-size:13px;color:#e2e8f0;font-weight:600;">${esc(n.msg)}</div><div style="font-size:11px;color:#64748b;margin-top:3px;">${n.time?new Date(n.time).toLocaleString():''}</div></div>
         ${n.read?'':'<span style="width:8px;height:8px;border-radius:50%;background:#3b82f6;flex-shrink:0;margin-top:4px;"></span>'}
       </div>`).join('')}
     <div style="padding:14px 18px;"><button onclick="markRead();this.closest('div[style]').remove()" class="btn btn-blue" style="width:100%;">${T('markRead')}</button></div>
